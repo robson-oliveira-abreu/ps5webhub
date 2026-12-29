@@ -47,6 +47,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun iconFor(s: Service): android.graphics.Bitmap? {
         val port = s.port
         iconMem[port]?.let { return it }
+        if (s.icon != null) iconMiss.remove(port)   // ícone declarado chegou: permite nova tentativa
         if (port in iconMiss) return null
         return withContext(Dispatchers.IO) {
             val f = java.io.File(iconDir, "$port.img")
