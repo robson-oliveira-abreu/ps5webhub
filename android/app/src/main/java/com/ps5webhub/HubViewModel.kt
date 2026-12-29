@@ -43,6 +43,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // Devolve o favicon decodificado, buscando na rede só na primeira vez.
+    // Tenta o ícone declarado e vários caminhos comuns, ficando com o 1º válido.
     suspend fun iconFor(s: Service): android.graphics.Bitmap? {
         val port = s.port
         iconMem[port]?.let { return it }
@@ -54,12 +55,25 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
                 if (cached != null) { iconMem[port] = cached; return@withContext cached }
                 f.delete()
             }
-            val url = s.icon ?: run { iconMiss.add(port); return@withContext null }
-            val bytes = downloadBytes(url) ?: run { iconMiss.add(port); return@withContext null }
-            val bmp = decodeIcon(bytes) ?: run { iconMiss.add(port); return@withContext null }
-            runCatching { f.writeBytes(bytes) }
-            iconMem[port] = bmp
-            bmp
+            val base = s.url?.trimEnd('/') ?: run { iconMiss.add(port); return@withContext null }
+            val candidates = buildList {
+                s.icon?.let { add(it) }
+                add("$base/favicon.ico")
+                add("$base/favicon.png")
+                add("$base/apple-touch-icon.png")
+                add("$base/apple-touch-icon-precomposed.png")
+                add("$base/icon.png")
+                add("$base/logo.png")
+            }.distinct()
+            for (url in candidates) {
+                val bytes = downloadBytes(url) ?: continue
+                val bmp = decodeIcon(bytes) ?: continue
+                runCatching { f.writeBytes(bytes) }
+                iconMem[port] = bmp
+                return@withContext bmp
+            }
+            iconMiss.add(port)
+            null
         }
     }
 
