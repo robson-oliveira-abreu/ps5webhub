@@ -271,7 +271,7 @@ fun ServiceRow(
 
     Row(rowMod, verticalAlignment = Alignment.CenterVertically) {
         if (isLink && s.url != null) {
-            PanelIcon(s, vm.displayName(s))
+            PanelIcon(s, vm, vm.displayName(s))
             Spacer(Modifier.width(10.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -289,9 +289,9 @@ fun ServiceRow(
 
 // Quadradinho à esquerda do link: favicon da página, ou a inicial como fallback.
 @Composable
-fun PanelIcon(s: Service, name: String) {
-    val bmp by produceState<ImageBitmap?>(initialValue = null, s.icon) {
-        value = s.icon?.let { loadIcon(it)?.asImageBitmap() }
+fun PanelIcon(s: Service, vm: HubViewModel, name: String) {
+    val bmp by produceState<ImageBitmap?>(initialValue = null, s.port, s.icon) {
+        value = vm.iconFor(s)?.asImageBitmap()
     }
     Box(
         Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)).background(Bg),

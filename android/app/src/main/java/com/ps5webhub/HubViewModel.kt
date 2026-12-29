@@ -3,7 +3,9 @@ package com.ps5webhub
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +34,34 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("ps5hub", android.content.Context.MODE_PRIVATE)
     private var scanJob: Job? = null
     private var didAutoScan = false
+
+    // Cache de ícones por porta (sem IP): memória + disco.
+    private val iconMem = java.util.concurrent.ConcurrentHashMap<Int, android.graphics.Bitmap>()
+    private val iconMiss = java.util.Collections.synchronizedSet(HashSet<Int>())
+    private val iconDir: java.io.File by lazy {
+        java.io.File(app.cacheDir, "icons").apply { mkdirs() }
+    }
+
+    // Devolve o favicon decodificado, buscando na rede só na primeira vez.
+    suspend fun iconFor(s: Service): android.graphics.Bitmap? {
+        val port = s.port
+        iconMem[port]?.let { return it }
+        if (port in iconMiss) return null
+        return withContext(Dispatchers.IO) {
+            val f = java.io.File(iconDir, "$port.img")
+            if (f.exists()) {
+                val cached = runCatching { decodeIcon(f.readBytes()) }.getOrNull()
+                if (cached != null) { iconMem[port] = cached; return@withContext cached }
+                f.delete()
+            }
+            val url = s.icon ?: run { iconMiss.add(port); return@withContext null }
+            val bytes = downloadBytes(url) ?: run { iconMiss.add(port); return@withContext null }
+            val bmp = decodeIcon(bytes) ?: run { iconMiss.add(port); return@withContext null }
+            runCatching { f.writeBytes(bytes) }
+            iconMem[port] = bmp
+            bmp
+        }
+    }
 
     init {
         val subs = listSubnets()
@@ -169,6 +199,9 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     fun clearCache() {
         _cache.value = emptyMap()
         saveCache()
+        iconMem.clear()
+        iconMiss.clear()
+        runCatching { iconDir.listFiles()?.forEach { it.delete() } }
     }
 
     private fun loadCache() {
