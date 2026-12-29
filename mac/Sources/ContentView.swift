@@ -1,6 +1,19 @@
 import SwiftUI
 import AppKit
 
+// Troca o ponteiro para a mãozinha no hover (indica que é clicável).
+struct PointerOnHover: ViewModifier {
+    func body(content: Content) -> some View {
+        content.onHover { inside in
+            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+        }
+    }
+}
+
+extension View {
+    func pointerCursor() -> some View { modifier(PointerOnHover()) }
+}
+
 struct ContentView: View {
     @StateObject private var model = HubModel()
     @State private var renamePort: UInt16?
@@ -163,6 +176,7 @@ struct ServiceRow: View {
                             .foregroundStyle(Palette.accent)
                     }
                     .buttonStyle(.plain)
+                    .pointerCursor()
                 } else {
                     Text(model.displayName(service))
                 }
@@ -176,6 +190,7 @@ struct ServiceRow: View {
             Button { onRename(service.port) } label: { Image(systemName: "pencil") }
                 .buttonStyle(.plain)
                 .foregroundStyle(Palette.muted)
+                .pointerCursor()
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
         .background(Palette.panel2)

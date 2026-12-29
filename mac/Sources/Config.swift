@@ -30,6 +30,15 @@ let PANELS: [Panel] = [
     Panel(port: 9295, label: "Remote Play", type: .tcp, signature: false),
 ]
 
+// Portas comuns de homebrew/painéis — varridas primeiro (resultado rápido);
+// o sweep completo depois cobre o resto.
+let COMMON_PANEL_PORTS: [UInt16] = [
+    80, 1337, 2121, 3000, 3232, 5000,
+    7070, 8000, 8080, 8081, 8084, 8181, 8888,
+    9000, 9020, 9021, 9090, 9095, 9295,
+    10000, 10001, 10101,
+]
+
 let PANEL_BY_PORT: [UInt16: Panel] = {
     var m: [UInt16: Panel] = [:]
     for p in PANELS { m[p.port] = p }

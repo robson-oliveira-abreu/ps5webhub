@@ -45,9 +45,9 @@ final class HubModel: ObservableObject {
         // Fase 1: acha hosts com portas conhecidas abertas.
         var liveOpen: [String: [Panel]] = [:]
         var done = 0
-        for chunk in ips.chunked(into: 32) {
+        for chunk in ips.chunked(into: 64) {
             if Task.isCancelled { scanning = false; status = "parado"; return }
-            let results = await mapConcurrent(chunk, limit: 120) { ip in
+            let results = await mapConcurrent(chunk, limit: 160) { ip in
                 (ip, await scanHostPanels(ip))
             }
             for (ip, open) in results where !open.isEmpty { liveOpen[ip] = open }
@@ -77,6 +77,13 @@ final class HubModel: ObservableObject {
                         url: p.type == .web ? "http://\(ip):\(p.port)/" : nil, server: nil, title: nil)
             }
             upsert(Host(ip: ip, mac: mac, vendor: ven, deep: false, services: prelim))
+            // Camada 1: portas comuns → painéis aparecem rápido.
+            let common = await scanCommonPanels(ip: ip)
+            if !common.isEmpty {
+                rememberServices(common)
+                upsert(Host(ip: ip, mac: mac, vendor: ven, deep: false, services: common))
+            }
+            // Camada 2: sweep completo substitui pelo resultado final.
             let rec = await buildPS5(ip: ip, mac: mac, vendor: ven)
             rememberServices(rec.services)
             upsert(rec)

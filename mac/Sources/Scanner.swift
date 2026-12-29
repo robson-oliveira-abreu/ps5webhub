@@ -1,34 +1,30 @@
 import Foundation
 
-// Testa as portas conhecidas num host; devolve as que estão abertas.
+// Fase 1: só as portas-assinatura bastam para detectar o PS5 e popular o ARP
+// (o MAC é resolvido mesmo que a porta esteja fechada).
+private let SIGNATURE_PANELS = PANELS.filter { $0.signature }
+
 func scanHostPanels(_ ip: String) async -> [Panel] {
-    let results = await mapConcurrent(PANELS, limit: PANELS.count) { panel in
-        (panel, await checkPort(ip, panel.port))
+    let results = await mapConcurrent(SIGNATURE_PANELS, limit: SIGNATURE_PANELS.count) { panel in
+        (panel, await checkPort(ip, panel.port, timeout: 0.35))
     }
     return results.filter { $0.1 }.map { $0.0 }
 }
 
-// Sweep de portas num único host (deep scan).
-func collectOpenPorts(_ ip: String, upTo: UInt16) async -> [UInt16] {
-    let ports = (1...Int(upTo)).map { UInt16($0) }
-    let results = await mapConcurrent(ports, limit: 200) { port in
+// Sweep de portas num único host. Concorrência moderada (200) e timeout 0.35s:
+// mais que isso sobrecarrega o TCP do console e faz portas abertas sumirem.
+func collectOpenPorts(_ ip: String, _ ports: [UInt16], limit: Int = 200) async -> [UInt16] {
+    let results = await mapConcurrent(ports, limit: limit) { port in
         (port, await checkPort(ip, port, timeout: 0.35))
     }
     return results.filter { $0.1 }.map { $0.0 }.sorted()
 }
 
-// Monta o registro completo de um PS5: acha portas, testa HTTP em cada uma e
-// transforma páginas navegáveis em links. Portas não-web conhecidas (elfldr
-// etc.) nunca recebem requisição.
-func buildPS5(ip: String, mac: String?, vendor: String?) async -> Host {
-    var ports = await collectOpenPorts(ip, upTo: DEEP_TO)
-    for p in PANEL_BY_PORT.keys where p > DEEP_TO {
-        if await checkPort(ip, p) { ports.append(p) }
-    }
-    ports = Array(Set(ports)).sorted()
-
+// Testa HTTP em cada porta e classifica em painel web (link) ou serviço.
+// Portas não-web conhecidas (elfldr etc.) nunca recebem requisição.
+func classifyPorts(ip: String, ports: [UInt16]) async -> [Service] {
     var services: [Service] = []
-    for port in ports {
+    for port in ports.sorted() {
         let known = PANEL_BY_PORT[port]
         if let k = known, k.type != .web {
             services.append(Service(port: port, label: k.label, kind: k.type.rawValue,
@@ -48,5 +44,22 @@ func buildPS5(ip: String, mac: String?, vendor: String?) async -> Host {
                                     url: nil, server: nil, title: nil))
         }
     }
+    return services
+}
+
+// Camada 1 (rápida): só as portas comuns de homebrew.
+func scanCommonPanels(ip: String) async -> [Service] {
+    let open = await collectOpenPorts(ip, COMMON_PANEL_PORTS, limit: COMMON_PANEL_PORTS.count)
+    return await classifyPorts(ip: ip, ports: open)
+}
+
+// Camada 2 (completa): sweep 1…DEEP_TO + portas conhecidas fora do alcance.
+func buildPS5(ip: String, mac: String?, vendor: String?) async -> Host {
+    let range = (1...Int(DEEP_TO)).map { UInt16($0) }
+    var ports = await collectOpenPorts(ip, range)
+    for p in PANEL_BY_PORT.keys where p > DEEP_TO {
+        if await checkPort(ip, p) { ports.append(p) }
+    }
+    let services = await classifyPorts(ip: ip, ports: Array(Set(ports)))
     return Host(ip: ip, mac: mac, vendor: vendor, deep: true, services: services)
 }
