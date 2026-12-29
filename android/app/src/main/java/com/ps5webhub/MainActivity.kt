@@ -89,7 +89,7 @@ fun App(vm: HubViewModel = viewModel()) {
         // Barra superior — empilhada para caber no celular.
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("PS5 Web Hub", color = Txt, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                Text("PS5 Web Hub", color = Txt, fontSize = 26.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f))
                 if (state.scanning) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Accent)
