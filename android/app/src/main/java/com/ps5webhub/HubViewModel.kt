@@ -73,7 +73,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
             if (coroutineContext[Job]?.isActive != true) {
                 _state.update { it.copy(scanning = false, status = "parado") }; return
             }
-            val results = mapConcurrent(chunk, 160) { ip -> ip to scanHostPanels(ip) }
+            val results = mapConcurrent(chunk, 200) { ip -> ip to scanHostPanels(ip) }
             for ((ip, open) in results) if (open.isNotEmpty()) liveOpen[ip] = open
             done += chunk.size
             _state.update { it.copy(progress = done.toFloat() / ips.size, status = "varrendo rede… $done/${ips.size}") }

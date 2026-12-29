@@ -14,16 +14,21 @@ import java.net.NetworkInterface
 import java.net.Socket
 import java.net.URL
 
+// Socket.connect é bloqueante e o Dispatchers.IO padrão limita a 64 threads;
+// limitedParallelism(200) libera até 200 conexões simultâneas de verdade.
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+val scanIO = Dispatchers.IO.limitedParallelism(200)
+
 // Executa `op` sobre os itens com concorrência limitada e devolve os resultados.
 suspend fun <T, R> mapConcurrent(items: List<T>, limit: Int, op: suspend (T) -> R): List<R> =
     coroutineScope {
         val sem = Semaphore(limit.coerceAtLeast(1))
-        items.map { item -> async(Dispatchers.IO) { sem.withPermit { op(item) } } }.awaitAll()
+        items.map { item -> async(scanIO) { sem.withPermit { op(item) } } }.awaitAll()
     }
 
 // TCP connect: aberto = conectou; recusado/filtrado/timeout = fechado.
 suspend fun checkPort(ip: String, port: Int, timeoutMs: Int = 350): Boolean =
-    withContext(Dispatchers.IO) {
+    withContext(scanIO) {
         try {
             Socket().use { s ->
                 s.connect(InetSocketAddress(ip, port), timeoutMs)
@@ -45,7 +50,7 @@ data class Fingerprint(
 
 // GET / numa porta web. HttpURLConnection já descomprime gzip transparentemente.
 suspend fun httpFingerprint(ip: String, port: Int, timeoutMs: Int = 1500): Fingerprint =
-    withContext(Dispatchers.IO) {
+    withContext(scanIO) {
         var conn: HttpURLConnection? = null
         try {
             conn = (URL("http://$ip:$port/").openConnection() as HttpURLConnection).apply {
