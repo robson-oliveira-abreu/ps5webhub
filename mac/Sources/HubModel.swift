@@ -12,6 +12,7 @@ final class HubModel: ObservableObject {
     @Published var cache: [String: PanelCacheEntry] = [:]   // chave: "\(port)"
 
     private var task: Task<Void, Never>?
+    private var didAutoScan = false
     private let cacheKey = "ps5hub.panels"
 
     init() {
@@ -25,6 +26,13 @@ final class HubModel: ObservableObject {
     func startScan() {
         task?.cancel()
         task = Task { await run() }
+    }
+
+    // Dispara a primeira varredura automaticamente ao abrir (só uma vez).
+    func autoScanOnce() {
+        guard !didAutoScan else { return }
+        didAutoScan = true
+        if !selectedSubnet.isEmpty { startScan() }
     }
 
     func stop() {

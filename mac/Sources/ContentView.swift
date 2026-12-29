@@ -31,6 +31,7 @@ struct ContentView: View {
         }
         .background(Palette.bg)
         .foregroundStyle(Palette.txt)
+        .task { model.autoScanOnce() }
         .alert("Renomear porta \(renamePort.map(String.init) ?? "")", isPresented: renameBinding) {
             TextField("Nome (vazio = usar o título)", text: $renameText)
             Button("Salvar") {
