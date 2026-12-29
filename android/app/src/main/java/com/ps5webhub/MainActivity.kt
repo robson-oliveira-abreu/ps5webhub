@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +46,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -265,6 +270,10 @@ fun ServiceRow(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Panel2).padding(12.dp, 9.dp)
 
     Row(rowMod, verticalAlignment = Alignment.CenterVertically) {
+        if (isLink && s.url != null) {
+            PanelIcon(s, vm.displayName(s))
+            Spacer(Modifier.width(10.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 vm.displayName(s) + if (isLink) "  ↗" else "",
@@ -275,6 +284,31 @@ fun ServiceRow(
         Text(":${s.port}", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.width(8.dp))
         Text("✎", color = Muted, fontSize = 15.sp, modifier = Modifier.clickable { onRename(s.port) })
+    }
+}
+
+// Quadradinho à esquerda do link: favicon da página, ou a inicial como fallback.
+@Composable
+fun PanelIcon(s: Service, name: String) {
+    val bmp by produceState<ImageBitmap?>(initialValue = null, s.icon) {
+        value = s.icon?.let { loadIcon(it)?.asImageBitmap() }
+    }
+    Box(
+        Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)).background(Bg),
+        contentAlignment = Alignment.Center
+    ) {
+        val b = bmp
+        if (b != null) {
+            Image(
+                bitmap = b, contentDescription = null,
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
+            )
+        } else {
+            Text(
+                name.trim().firstOrNull()?.uppercase() ?: "•",
+                color = Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 

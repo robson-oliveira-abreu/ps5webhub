@@ -32,7 +32,7 @@ suspend fun classifyPorts(ip: String, ports: List<Int>): List<Service> {
         if (isPanel) {
             services.add(
                 Service(port, known?.label ?: "Painel web", "web", known?.signature ?: false,
-                    "http://$ip:$port/", fp.server, fp.title)
+                    "http://$ip:$port/", fp.server, fp.title, fp.icon)
             )
         } else {
             val label = known?.label ?: if (fp.rp) "Remote Play" else "Porta $port"

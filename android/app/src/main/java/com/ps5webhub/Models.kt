@@ -10,6 +10,7 @@ data class Service(
     val url: String?,          // definido quando é painel web navegável
     val server: String?,
     val title: String?,
+    val icon: String? = null,  // URL do favicon da página (quando web)
 )
 
 data class Host(

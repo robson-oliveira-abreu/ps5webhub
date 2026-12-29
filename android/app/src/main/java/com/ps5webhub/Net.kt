@@ -46,7 +46,50 @@ data class Fingerprint(
     val server: String?,
     val bytes: Int,
     val rp: Boolean,
+    val icon: String? = null,
 )
+
+// Descobre a URL absoluta do favicon a partir do HTML; cai em /favicon.ico.
+private fun resolveIconUrl(ip: String, port: Int, html: String): String {
+    val base = "http://$ip:$port"
+    val hrefs = Regex(
+        "<link[^>]+rel=[\"'][^\"']*icon[^\"']*[\"'][^>]*>",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    ).findAll(html).mapNotNull { tag ->
+        Regex("href=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+            .find(tag.value)?.groupValues?.getOrNull(1)
+    }.toList()
+    // Prefere formatos que o Android decodifica (png/webp/jpg/gif); evita svg/ico.
+    val pick = hrefs.firstOrNull {
+        it.matches(Regex(".*\\.(png|webp|jpe?g|gif)(\\?.*)?$", RegexOption.IGNORE_CASE))
+    } ?: hrefs.firstOrNull() ?: "/favicon.ico"
+    return when {
+        pick.startsWith("http://") || pick.startsWith("https://") -> pick
+        pick.startsWith("//") -> "http:$pick"
+        pick.startsWith("/") -> "$base$pick"
+        else -> "$base/$pick"
+    }
+}
+
+// Baixa e decodifica o favicon (null para .ico/.svg, que o BitmapFactory não lê).
+suspend fun loadIcon(url: String): android.graphics.Bitmap? = withContext(scanIO) {
+    var conn: HttpURLConnection? = null
+    try {
+        conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 2000
+            readTimeout = 2000
+            requestMethod = "GET"
+        }
+        if (conn.responseCode !in 200..299) return@withContext null
+        val bytes = conn.inputStream.readBytes()
+        if (bytes.isEmpty()) return@withContext null
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    } catch (e: Exception) {
+        null
+    } finally {
+        conn?.disconnect()
+    }
+}
 
 // GET / numa porta web. HttpURLConnection já descomprime gzip transparentemente.
 suspend fun httpFingerprint(ip: String, port: Int, timeoutMs: Int = 1500): Fingerprint =
@@ -65,7 +108,8 @@ suspend fun httpFingerprint(ip: String, port: Int, timeoutMs: Int = 1500): Finge
             val stream = if (status in 200..399) conn.inputStream else (conn.errorStream ?: conn.inputStream)
             val bytes = stream?.readBytes() ?: ByteArray(0)
             val html = String(bytes, Charsets.UTF_8)
-            Fingerprint(true, status, extractTitle(html), server, html.trim().length, rp)
+            val icon = if (status in 200..399) resolveIconUrl(ip, port, html) else null
+            Fingerprint(true, status, extractTitle(html), server, html.trim().length, rp, icon)
         } catch (e: Exception) {
             Fingerprint(false, 0, null, null, 0, false)
         } finally {
