@@ -1,0 +1,193 @@
+package com.ps5webhub
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+data class UiState(
+    val subnets: List<Subnet> = emptyList(),
+    val selectedSubnet: String = "",
+    val hosts: List<Host> = emptyList(),
+    val scanning: Boolean = false,
+    val status: String = "pronto",
+    val progress: Float = 0f,
+)
+
+class HubViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val _state = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    private val _cache = MutableStateFlow<Map<Int, PanelCacheEntry>>(emptyMap())
+    val cache: StateFlow<Map<Int, PanelCacheEntry>> = _cache.asStateFlow()
+
+    private val prefs = app.getSharedPreferences("ps5hub", android.content.Context.MODE_PRIVATE)
+    private var scanJob: Job? = null
+    private var didAutoScan = false
+
+    init {
+        val subs = listSubnets()
+        _state.update { it.copy(subnets = subs, selectedSubnet = subs.firstOrNull()?.subnet ?: "") }
+        loadCache()
+    }
+
+    fun selectSubnet(subnet: String) = _state.update { it.copy(selectedSubnet = subnet) }
+
+    fun startScan() {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch { run() }
+    }
+
+    fun stop() {
+        scanJob?.cancel()
+        _state.update { it.copy(scanning = false, status = "parado") }
+    }
+
+    fun autoScanOnce() {
+        if (didAutoScan) return
+        didAutoScan = true
+        if (_state.value.selectedSubnet.isNotEmpty()) startScan()
+    }
+
+    private suspend fun run() {
+        val subnet = _state.value.selectedSubnet
+        if (subnet.isEmpty()) {
+            _state.update { it.copy(status = "nenhuma rede detectada") }
+            return
+        }
+        _state.update { it.copy(scanning = true, hosts = emptyList(), progress = 0f, status = "varrendo rede…") }
+        val ips = (1..254).map { "$subnet.$it" }
+
+        // Fase 1: hosts com porta-assinatura aberta.
+        val liveOpen = HashMap<String, List<Panel>>()
+        var done = 0
+        for (chunk in ips.chunked(64)) {
+            if (!coroutineContext.isActive) {
+                _state.update { it.copy(scanning = false, status = "parado") }; return
+            }
+            val results = mapConcurrent(chunk, 160) { ip -> ip to scanHostPanels(ip) }
+            for ((ip, open) in results) if (open.isNotEmpty()) liveOpen[ip] = open
+            done += chunk.size
+            _state.update { it.copy(progress = done.toFloat() / ips.size, status = "varrendo rede… $done/${ips.size}") }
+        }
+
+        val ps5 = liveOpen.filter { entry -> entry.value.any { it.signature } }.keys
+            .sortedBy { it.substringAfterLast(".").toIntOrNull() ?: 0 }
+
+        _state.update {
+            it.copy(status = if (ps5.isEmpty()) "concluído · nenhum PS5 encontrado"
+                             else "procurando painéis em ${ps5.size} PS5…")
+        }
+
+        // Fase 2: deep scan de cada PS5.
+        for (ip in ps5) {
+            if (!coroutineContext.isActive) break
+            val prelim = (liveOpen[ip] ?: emptyList()).map { p ->
+                Service(p.port, p.label, p.type.name.lowercase(), p.signature,
+                    if (p.type == PanelType.WEB) "http://$ip:${p.port}/" else null, null, null)
+            }
+            upsert(Host(ip, deep = false, services = prelim))
+
+            val common = scanCommonPanels(ip)
+            if (common.isNotEmpty()) {
+                rememberServices(common)
+                upsert(Host(ip, deep = false, services = common))
+            }
+
+            val rec = buildPS5(ip)
+            rememberServices(rec.services)
+            upsert(rec)
+        }
+
+        _state.update { it.copy(scanning = false, progress = 1f, status = "concluído · ${_state.value.hosts.size} PS5") }
+    }
+
+    private fun upsert(host: Host) {
+        _state.update { s ->
+            val list = s.hosts.toMutableList()
+            val i = list.indexOfFirst { it.ip == host.ip }
+            if (i >= 0) list[i] = host else list.add(host)
+            list.sortBy { it.lastOctet }
+            s.copy(hosts = list)
+        }
+    }
+
+    // MARK: nome exibido / cache
+
+    fun displayName(s: Service): String {
+        val c = _cache.value[s.port]
+        return c?.custom ?: s.title ?: c?.title ?: s.label
+    }
+
+    fun isFromCache(s: Service): Boolean {
+        val c = _cache.value[s.port]
+        if (s.title != null) return false
+        return c?.custom != null || c?.title != null
+    }
+
+    private fun rememberServices(services: List<Service>) {
+        var changed = false
+        val map = _cache.value.toMutableMap()
+        for (s in services) {
+            if (s.url != null && s.title != null) {
+                val prev = map[s.port]
+                if (prev?.title != s.title) {
+                    map[s.port] = (prev ?: PanelCacheEntry()).copy(title = s.title, label = s.label)
+                    changed = true
+                }
+            }
+        }
+        if (changed) { _cache.value = map; saveCache() }
+    }
+
+    fun setCustomName(port: Int, name: String) {
+        val map = _cache.value.toMutableMap()
+        val trimmed = name.trim()
+        val prev = map[port] ?: PanelCacheEntry()
+        map[port] = prev.copy(custom = trimmed.ifEmpty { null })
+        _cache.value = map
+        saveCache()
+    }
+
+    fun clearCache() {
+        _cache.value = emptyMap()
+        saveCache()
+    }
+
+    private fun loadCache() {
+        val raw = prefs.getString("panels", null) ?: return
+        try {
+            val obj = JSONObject(raw)
+            val map = HashMap<Int, PanelCacheEntry>()
+            for (key in obj.keys()) {
+                val o = obj.getJSONObject(key)
+                map[key.toInt()] = PanelCacheEntry(
+                    title = o.optString("title").ifEmpty { null },
+                    label = o.optString("label").ifEmpty { null },
+                    custom = o.optString("custom").ifEmpty { null },
+                )
+            }
+            _cache.value = map
+        } catch (e: Exception) { /* ignore */ }
+    }
+
+    private fun saveCache() {
+        val obj = JSONObject()
+        for ((port, e) in _cache.value) {
+            obj.put(port.toString(), JSONObject().apply {
+                e.title?.let { put("title", it) }
+                e.label?.let { put("label", it) }
+                e.custom?.let { put("custom", it) }
+            })
+        }
+        prefs.edit().putString("panels", obj.toString()).apply()
+    }
+}
