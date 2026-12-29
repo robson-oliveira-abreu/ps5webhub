@@ -11,8 +11,8 @@ android {
         applicationId = "com.ps5webhub"
         minSdk = 26
         targetSdk = 37
-        versionCode = 10
-        versionName = "0.0.10"
+        versionCode = 11
+        versionName = "0.0.11"
     }
 
     buildFeatures { compose = true }

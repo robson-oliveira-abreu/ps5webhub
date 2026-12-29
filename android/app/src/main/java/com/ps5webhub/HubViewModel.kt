@@ -66,7 +66,9 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
                 add("$base/logo.png")
             }.distinct()
             for (url in candidates) {
-                val bytes = downloadBytes(url) ?: continue
+                val bytes = if (url.startsWith("data:", ignoreCase = true)) decodeDataUri(url)
+                            else downloadBytes(url)
+                if (bytes == null) continue
                 val bmp = decodeIcon(bytes) ?: continue
                 runCatching { f.writeBytes(bytes) }
                 iconMem[port] = bmp

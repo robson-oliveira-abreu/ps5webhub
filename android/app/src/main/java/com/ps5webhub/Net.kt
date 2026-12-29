@@ -59,17 +59,32 @@ private fun resolveIconUrl(ip: String, port: Int, html: String): String {
         Regex("href=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
             .find(tag.value)?.groupValues?.getOrNull(1)
     }.toList()
-    // Prefere formatos que o Android decodifica (png/webp/jpg/gif); evita svg/ico.
-    val pick = hrefs.firstOrNull {
-        it.matches(Regex(".*\\.(png|webp|jpe?g|gif)(\\?.*)?$", RegexOption.IGNORE_CASE))
-    } ?: hrefs.firstOrNull() ?: "/favicon.ico"
+    // Prefere data: (auto-contido) e formatos que o Android decodifica.
+    val pick = hrefs.firstOrNull { it.startsWith("data:", ignoreCase = true) }
+        ?: hrefs.firstOrNull { it.matches(Regex(".*\\.(png|webp|jpe?g|gif)(\\?.*)?$", RegexOption.IGNORE_CASE)) }
+        ?: hrefs.firstOrNull()
+        ?: "/favicon.ico"
     return when {
+        pick.startsWith("data:", ignoreCase = true) -> pick
         pick.startsWith("http://") || pick.startsWith("https://") -> pick
         pick.startsWith("//") -> "http:$pick"
         pick.startsWith("/") -> "$base$pick"
         else -> "$base/$pick"
     }
 }
+
+// Decodifica os bytes de um data: URI (base64 ou percent-encoded).
+fun decodeDataUri(uri: String): ByteArray? = try {
+    val comma = uri.indexOf(',')
+    if (comma < 0) null else {
+        val meta = uri.substring(0, comma)
+        val payload = uri.substring(comma + 1)
+        if (meta.contains("base64", ignoreCase = true))
+            android.util.Base64.decode(payload, android.util.Base64.DEFAULT)
+        else
+            java.net.URLDecoder.decode(payload, "UTF-8").toByteArray(Charsets.ISO_8859_1)
+    }
+} catch (e: Exception) { null }
 
 // Baixa os bytes do favicon (ou null).
 suspend fun downloadBytes(url: String, timeoutMs: Int = 2500): ByteArray? = withContext(scanIO) {
