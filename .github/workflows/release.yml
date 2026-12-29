@@ -49,8 +49,9 @@ jobs:
       - name: Sincronizar versão
         run: |
           cd android
+          CODE=$(date +%s)   # sempre crescente, evita bloqueio de downgrade no Android
           sed -i "s/versionName = \".*\"/versionName = \"${{ needs.meta.outputs.version }}\"/" app/build.gradle.kts
-          sed -i "s/versionCode = [0-9]*/versionCode = ${{ github.run_number }}/" app/build.gradle.kts
+          sed -i "s/versionCode = [0-9]*/versionCode = $CODE/" app/build.gradle.kts
       - name: Build APK
         run: cd android && ./gradlew assembleDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
