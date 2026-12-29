@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
 import org.json.JSONObject
 
 data class UiState(
@@ -70,7 +70,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         val liveOpen = HashMap<String, List<Panel>>()
         var done = 0
         for (chunk in ips.chunked(64)) {
-            if (!coroutineContext.isActive) {
+            if (coroutineContext[Job]?.isActive != true) {
                 _state.update { it.copy(scanning = false, status = "parado") }; return
             }
             val results = mapConcurrent(chunk, 160) { ip -> ip to scanHostPanels(ip) }
@@ -89,7 +89,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
 
         // Fase 2: deep scan de cada PS5.
         for (ip in ps5) {
-            if (!coroutineContext.isActive) break
+            if (coroutineContext[Job]?.isActive != true) break
             val prelim = (liveOpen[ip] ?: emptyList()).map { p ->
                 Service(p.port, p.label, p.type.name.lowercase(), p.signature,
                     if (p.type == PanelType.WEB) "http://$ip:${p.port}/" else null, null, null)
