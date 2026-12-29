@@ -68,6 +68,9 @@ struct ContentView: View {
             }
             Button("Limpar cache") { model.clearCache() }
             Spacer()
+            if model.scanning {
+                ProgressView().controlSize(.small).scaleEffect(0.7)
+            }
             Text(model.status).font(.system(size: 12)).foregroundStyle(Palette.muted)
         }
         .padding(.horizontal, 20)
@@ -79,10 +82,15 @@ struct ContentView: View {
     private var content: some View {
         Group {
             if model.hosts.isEmpty {
-                VStack {
+                VStack(spacing: 16) {
                     Spacer()
-                    Text(model.scanning ? "Varrendo…" : "Clique em “Varrer rede” para listar os PS5 da sua rede.")
-                        .foregroundStyle(Palette.muted)
+                    if model.scanning {
+                        ProgressView().controlSize(.large)
+                        Text(model.status).foregroundStyle(Palette.muted)
+                    } else {
+                        Text("Clique em “Varrer rede” para listar os PS5 da sua rede.")
+                            .foregroundStyle(Palette.muted)
+                    }
                     Spacer()
                 }
                 .frame(maxWidth: .infinity)
@@ -126,10 +134,18 @@ struct HostCard: View {
                     .font(.system(size: 12)).foregroundStyle(Palette.muted)
             }
 
-            section("Páginas rodando (\(host.webServices.count))")
+            HStack(spacing: 6) {
+                section("Páginas rodando (\(host.webServices.count))")
+                if !host.deep {
+                    ProgressView().controlSize(.small).scaleEffect(0.6)
+                }
+            }
             if host.webServices.isEmpty {
-                Text(host.deep ? "nenhuma página web ativa" : "procurando painéis…")
-                    .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                HStack(spacing: 6) {
+                    if !host.deep { ProgressView().controlSize(.small).scaleEffect(0.6) }
+                    Text(host.deep ? "nenhuma página web ativa" : "procurando painéis…")
+                        .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                }
             } else {
                 ForEach(host.webServices) { s in
                     ServiceRow(service: s, model: model, isLink: true, onRename: onRename)
