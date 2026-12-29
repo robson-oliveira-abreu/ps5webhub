@@ -11,6 +11,7 @@ val PANELS = listOf(
     Panel(9090, "etaHEN Toolbox", PanelType.WEB, true),
     Panel(8080, "payload websrv / Web UI", PanelType.WEB, true),
     Panel(3000, "itemzflow / Web UI", PanelType.WEB, true),
+    Panel(8130, "PS5 Download Manager", PanelType.WEB, true),
     Panel(80, "HTTP (80)", PanelType.WEB, false),
     Panel(1337, "FTP (etaHEN)", PanelType.FTP, true),
     Panel(2121, "FTP", PanelType.FTP, true),
@@ -28,7 +29,7 @@ val SIGNATURE_PANELS = PANELS.filter { it.signature }
 // Portas comuns varridas primeiro (resultado rápido); o sweep completo cobre o resto.
 val COMMON_PANEL_PORTS = listOf(
     80, 1337, 2121, 3000, 3232, 5000,
-    7070, 8000, 8080, 8081, 8084, 8181, 8888,
+    7070, 8000, 8080, 8081, 8084, 8130, 8181, 8888,
     9000, 9020, 9021, 9090, 9095, 9295,
     10000, 10001, 10101,
 )
