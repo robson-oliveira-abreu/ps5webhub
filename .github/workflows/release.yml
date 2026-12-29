@@ -42,6 +42,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: ''   # evita o pacote obsoleto 'tools' (instalamos o SDK abaixo)
       - name: Instalar SDK (API 37)
         run: |
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
@@ -61,7 +63,7 @@ jobs:
 
   mac:
     needs: meta
-    runs-on: macos-14
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
       - name: Instalar xcodegen
