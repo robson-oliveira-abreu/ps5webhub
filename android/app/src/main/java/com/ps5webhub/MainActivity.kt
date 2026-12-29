@@ -304,10 +304,30 @@ fun PanelIcon(s: Service, vm: HubViewModel, name: String) {
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
             )
         } else {
-            Text(
-                name.trim().firstOrNull()?.uppercase() ?: "•",
-                color = Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold
-            )
+            Text(fallbackGlyph(s.port, name), fontSize = 19.sp)
+        }
+    }
+}
+
+// Ícone fixo por painel quando a página não tem favicon.
+private fun fallbackGlyph(port: Int, name: String): String = when (port) {
+    8130 -> "\uD83D\uDCE5"   // 📥 download manager
+    8888 -> "\uD83D\uDDC2\uFE0F" // 🗂️ file manager
+    8084 -> "\uD83D\uDCE6"   // 📦 payload manager
+    9090 -> "\uD83E\uDDF0"   // 🧰 toolbox
+    7070 -> "\uD83E\uDDE9"   // 🧩 prospero
+    3000 -> "\uD83C\uDFAE"   // 🎮 itemzflow
+    10101 -> "\uD83D\uDCBD"  // 💽 shadowmount
+    else -> {
+        val n = name.lowercase()
+        when {
+            "download" in n -> "\uD83D\uDCE5"
+            "file" in n || "ftp" in n -> "\uD83D\uDDC2\uFE0F"
+            "payload" in n || "pkg" in n -> "\uD83D\uDCE6"
+            "toolbox" in n || "etahen" in n -> "\uD83E\uDDF0"
+            "game" in n || "flow" in n -> "\uD83C\uDFAE"
+            "mount" in n || "library" in n -> "\uD83D\uDCBD"
+            else -> "\uD83C\uDF10" // 🌐
         }
     }
 }
