@@ -1,0 +1,7 @@
+# Projeto Xcode gerado pelo xcodegen (rode `xcodegen generate`)
+PS5WebHub.xcodeproj/
+Generated/
+build/
+DerivedData/
+*.xcuserstate
+.DS_Store
