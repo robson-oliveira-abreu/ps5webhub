@@ -30,7 +30,7 @@ jobs:
       - name: Instalar SDK (API 37)
         run: |
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-37" "build-tools;36.0.0" >/dev/null
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" >/dev/null
       - name: Sincronizar versão
         run: |
           cd android
