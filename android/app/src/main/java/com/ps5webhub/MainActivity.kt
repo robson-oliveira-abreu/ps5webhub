@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -80,38 +81,55 @@ fun App(vm: HubViewModel = viewModel()) {
     var renamePort by remember { mutableStateOf<Int?>(null) }
     var renameText by remember { mutableStateOf("") }
     var subnetMenu by remember { mutableStateOf(false) }
+    var overflowMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { vm.autoScanOnce() }
 
-    Column(Modifier.fillMaxSize().background(Bg)) {
-        // Barra superior
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text("PS5 Web Hub", color = Txt, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            if (state.subnets.isNotEmpty()) {
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding()) {
+        // Barra superior — empilhada para caber no celular.
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("PS5 Web Hub", color = Txt, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f))
+                if (state.scanning) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Accent)
+                    Spacer(Modifier.width(10.dp))
+                }
                 Box {
-                    OutlinedButton(onClick = { subnetMenu = true }) {
-                        Text("${state.selectedSubnet}.0/24", color = Txt, fontSize = 13.sp)
-                    }
-                    DropdownMenu(expanded = subnetMenu, onDismissRequest = { subnetMenu = false }) {
-                        state.subnets.forEach { s ->
-                            DropdownMenuItem(
-                                text = { Text("${s.subnet}.0/24  (${s.iface})") },
-                                onClick = { vm.selectSubnet(s.subnet); subnetMenu = false }
-                            )
-                        }
+                    Text("⋮", color = Txt, fontSize = 22.sp,
+                        modifier = Modifier.clickable { overflowMenu = true }.padding(horizontal = 6.dp))
+                    DropdownMenu(expanded = overflowMenu, onDismissRequest = { overflowMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Limpar cache") },
+                            onClick = { vm.clearCache(); overflowMenu = false }
+                        )
                     }
                 }
             }
-            Button(onClick = { vm.startScan() }, enabled = !state.scanning) {
-                Text(if (state.scanning) "Varrendo…" else "Varrer")
+            Spacer(Modifier.size(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.subnets.isNotEmpty()) {
+                    Box(Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { subnetMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("${state.selectedSubnet}.0/24", color = Txt, fontSize = 13.sp)
+                        }
+                        DropdownMenu(expanded = subnetMenu, onDismissRequest = { subnetMenu = false }) {
+                            state.subnets.forEach { s ->
+                                DropdownMenuItem(
+                                    text = { Text("${s.subnet}.0/24  (${s.iface})") },
+                                    onClick = { vm.selectSubnet(s.subnet); subnetMenu = false }
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                if (state.scanning) TextButton(onClick = { vm.stop() }) { Text("Parar") }
+                Button(onClick = { vm.startScan() }, enabled = !state.scanning) {
+                    Text(if (state.scanning) "Varrendo…" else "Varrer")
+                }
             }
-            if (state.scanning) TextButton(onClick = { vm.stop() }) { Text("Parar") }
-            Spacer(Modifier.width(2.dp))
-            if (state.scanning) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Accent)
         }
 
         LinearProgressIndicator(
