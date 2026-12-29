@@ -1,88 +1,42 @@
 # PS5 Web Hub
 
-App leve que encontra o **PS5 jailbroken na sua rede local** e lista
-automaticamente os **painéis web rodando nele** (Payload Manager, Web File
-Manager, etaHEN, itemzflow, etc.) como links clicáveis — abrir qualquer painel
-em 2 cliques: *Varrer rede* → clicar no painel.
+Varre a rede local, encontra o PS5 (jailbroken) e lista os **painéis web ativos**
+dele — toque/clique e abre no navegador. Apps **nativos** para **Android** e **Mac**.
 
-É um **executável único** (sem instalar nada): ao abrir, ele sobe um servidor
-local e abre a interface no seu navegador. Funciona em **Windows, macOS e
-Linux** (inclusive Raspberry Pi). Sem Electron/Chromium — cada binário tem ~50–70 MB.
+> A antiga versão web/Node foi descontinuada. O histórico continua no git.
 
-> ⚠️ O app precisa rodar numa máquina **na mesma rede do PS5**. Ele não vai para
-> a nuvem: a varredura é feita localmente (TCP + ARP). Mantenha só na sua LAN —
-> os painéis do PS5 não têm autenticação.
+## Downloads
 
-## Instalar (usuário final)
+- **Página:** https://robson-oliveira-abreu.github.io/ps5webhub/
+- **Android (APK):** [última versão](https://github.com/robson-oliveira-abreu/ps5webhub/releases/latest/download/PS5WebHub.apk) — Android 8+ (API 26)
+- **Mac (DMG):** [última versão](https://github.com/robson-oliveira-abreu/ps5webhub/releases/latest/download/PS5WebHub-mac.dmg) — macOS 13+
+- **Todas as releases:** https://github.com/robson-oliveira-abreu/ps5webhub/releases
 
-Baixe o executável do seu sistema na página de **[Releases](../../releases)** e abra:
-
-| Sistema            | Arquivo                        |
-|--------------------|--------------------------------|
-| Windows            | `ps5webhub-win-x64.exe`        |
-| macOS (Intel)      | `ps5webhub-macos-x64`          |
-| macOS (Apple Silicon) | `ps5webhub-macos-arm64`     |
-| Linux              | `ps5webhub-linux-x64`          |
-| Raspberry Pi (64b) | `ps5webhub-linux-arm64`        |
-
-No macOS/Linux, dê permissão de execução (`chmod +x ps5webhub-*`) na primeira vez.
-Abra, clique em **Varrer rede** e clique no painel que quiser.
-
-## Rodar a partir do código
-
-Requer [Node.js](https://nodejs.org) 18+.
-
-```bash
-npm start        # modo servidor:  http://localhost:7000
-npm run app      # abre direto no navegador (porta automática)
-```
-
-Direto do GitHub, sem clonar:
-
-```bash
-npx github:SEU_USUARIO/ps5webhub
-```
-
-Para um Raspberry Pi/NAS 24/7, use `node server.js` (modo servidor, sem abrir navegador).
-
-## Gerar os binários
-
-```bash
-npm install
-npm run build    # gera os executáveis de todos os SOs em dist/
-```
-
-Ou faça push de uma tag — o GitHub Actions compila e publica tudo na Release:
-
-```bash
-git tag v1.0.0
-git push --tags
-```
-
-## Configuração (opcional)
-
-- `panels.json` — portas conhecidas usadas para **identificar** o PS5 e rotular
-  serviços (etaHEN, elfldr, FTP, klog, Remote Play…). Portas `type: "web"`
-  conhecidas e qualquer porta desconhecida são testadas por HTTP para achar
-  painéis; portas `type` não-web (ex.: elfldr) **nunca** recebem requisição.
-- `oui.json` — prefixos de MAC Sony/PlayStation para marcar um host como PS5.
-
-No app instalado, esses arquivos ficam na pasta de dados do app (editáveis).
-
-### Variáveis de ambiente (modo servidor)
-
-| var           | padrão | descrição                               |
-|---------------|--------|-----------------------------------------|
-| `PORT`        | 7000   | porta do servidor                       |
-| `TIMEOUT`     | 600    | timeout (ms) por sonda TCP              |
-| `CONCURRENCY` | 64     | hosts varridos em paralelo              |
-| `DEEP_TO`     | 10240  | até que porta varrer em cada PS5        |
+O app Mac não é assinado: na 1ª vez, botão direito → **Abrir**
+(ou `xattr -dr com.apple.quarantine "PS5 Web Hub.app"`).
 
 ## Como funciona
 
-1. Varre o `/24` da sua rede e lê a tabela ARP.
-2. Marca como **PS5** quem tem MAC Sony **ou** porta de homebrew aberta.
-3. Em cada PS5, faz um sweep de portas e testa HTTP em cada uma — toda página
-   navegável vira link, com o título detectado.
-4. Painéis ficam em cache no navegador por porta+título (sem IP), então
-   continuam reconhecidos quando o IP do PS5 muda.
+- Varredura TCP da sub-rede /24, detecção do PS5 por **portas-assinatura**
+  (sem precisar de root nem de MAC).
+- Resultado rápido pelas portas comuns e **sweep completo em segundo plano**.
+- Painéis web conhecidos são rotulados; títulos e ícones das páginas são
+  cacheados por porta (sem IP, que pode mudar).
+
+## Desenvolvimento
+
+- **Android** (`android/`): Kotlin + Jetpack Compose. Abra no Android Studio ou
+  rode `./gradlew assembleDebug`.
+- **Mac** (`mac/`): SwiftUI. Gere o projeto com `xcodegen generate` e abra o
+  `.xcodeproj`, ou veja o `mac/README.md`.
+
+## Releases (CI)
+
+O workflow `.github/workflows/release.yml` builda APK + DMG e publica a release:
+
+- **Actions → Release → Run workflow**, informe a versão (ex.: `0.0.13`); ou
+- `git tag v0.0.13 && git push --tags`.
+
+## Licença
+
+MIT — veja [LICENSE](LICENSE).
