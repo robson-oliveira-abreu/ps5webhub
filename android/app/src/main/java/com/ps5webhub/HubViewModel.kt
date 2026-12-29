@@ -87,7 +87,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
                              else "procurando painéis em ${ps5.size} PS5…")
         }
 
-        // Fase 2: deep scan de cada PS5.
+        // Fase 2 (primeiro plano): portas comuns — traz os painéis principais rápido.
         for (ip in ps5) {
             if (coroutineContext[Job]?.isActive != true) break
             val prelim = (liveOpen[ip] ?: emptyList()).map { p ->
@@ -101,13 +101,22 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
                 rememberServices(common)
                 upsert(Host(ip, deep = false, services = common))
             }
+        }
 
+        // Painéis principais já na tela: libera a UI como "concluído".
+        _state.update {
+            it.copy(scanning = false, progress = 1f,
+                status = if (ps5.isEmpty()) "concluído · nenhum PS5 encontrado"
+                         else "concluído · ${it.hosts.size} PS5")
+        }
+
+        // Fase 3 (segundo plano): varredura completa, atualiza os cards se achar portas extras.
+        for (ip in ps5) {
+            if (coroutineContext[Job]?.isActive != true) return
             val rec = buildPS5(ip)
             rememberServices(rec.services)
             upsert(rec)
         }
-
-        _state.update { it.copy(scanning = false, progress = 1f, status = "concluído · ${_state.value.hosts.size} PS5") }
     }
 
     private fun upsert(host: Host) {
