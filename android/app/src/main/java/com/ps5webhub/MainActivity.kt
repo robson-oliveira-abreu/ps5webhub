@@ -220,15 +220,19 @@ fun HostCard(
                 Text(if (host.deep) "nenhuma página web ativa" else "procurando painéis…", color = Muted, fontSize = 13.sp)
             }
         } else {
-            host.webServices.forEach { s ->
-                ServiceRow(s, vm, isLink = true, onOpen = onOpen, onRename = onRename)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                host.webServices.forEach { s ->
+                    ServiceRow(s, vm, isLink = true, onOpen = onOpen, onRename = onRename)
+                }
             }
         }
 
         if (host.otherServices.isNotEmpty()) {
             SectionTitle("Outros serviços", loading = false)
-            host.otherServices.forEach { s ->
-                ServiceRow(s, vm, isLink = false, onOpen = onOpen, onRename = onRename)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                host.otherServices.forEach { s ->
+                    ServiceRow(s, vm, isLink = false, onOpen = onOpen, onRename = onRename)
+                }
             }
         }
     }
