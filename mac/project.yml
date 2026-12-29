@@ -1,0 +1,32 @@
+name: PS5WebHub
+options:
+  bundleIdPrefix: com.ps5webhub
+  deploymentTarget:
+    macOS: "13.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: NO
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGNING_REQUIRED: NO
+targets:
+  PS5WebHub:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ps5webhub.mac
+        PRODUCT_NAME: "PS5 Web Hub"
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: PS5 Web Hub
+        LSMinimumSystemVersion: "13.0"
+        NSHighResolutionCapable: true
+        NSLocalNetworkUsageDescription: "Para encontrar o PS5 e seus painéis na sua rede local."
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
