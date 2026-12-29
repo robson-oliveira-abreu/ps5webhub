@@ -1,5 +1,6 @@
 name: Release
 
+# Orquestra o build de todas as plataformas e publica a Release.
 # Dispara de dois jeitos:
 #  1) Botão "Run workflow" no Actions, informando a versão (ex.: 0.0.13)
 #  2) Push de uma tag v* (git tag v0.0.13 && git push --tags)
@@ -29,63 +30,20 @@ jobs:
           else
             TAG="${{ github.ref_name }}"; V="${TAG#v}"
           fi
-          echo "tag=$TAG"         >> "$GITHUB_OUTPUT"
-          echo "version=$V"       >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG"   >> "$GITHUB_OUTPUT"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
 
   android:
     needs: meta
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: ''   # evita o pacote obsoleto 'tools' (instalamos o SDK abaixo)
-      - name: Instalar SDK (API 37)
-        run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-37" "build-tools;36.0.0" >/dev/null
-      - name: Sincronizar versão
-        run: |
-          cd android
-          CODE=$(date +%s)   # sempre crescente, evita bloqueio de downgrade no Android
-          sed -i "s/versionName = \".*\"/versionName = \"${{ needs.meta.outputs.version }}\"/" app/build.gradle.kts
-          sed -i "s/versionCode = [0-9]*/versionCode = $CODE/" app/build.gradle.kts
-      - name: Build APK
-        run: cd android && ./gradlew assembleDebug --no-daemon --stacktrace
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+    uses: ./.github/workflows/build-android.yml
+    with:
+      version: ${{ needs.meta.outputs.version }}
 
   mac:
     needs: meta
-    runs-on: macos-13
-    steps:
-      - uses: actions/checkout@v4
-      - name: Instalar xcodegen
-        run: brew install xcodegen
-      - name: Build .app (sem assinatura)
-        run: |
-          cd mac
-          xcodegen generate
-          xcodebuild -project PS5WebHub.xcodeproj -target PS5WebHub \
-            -configuration Release -derivedDataPath build \
-            MARKETING_VERSION=${{ needs.meta.outputs.version }} \
-            CODE_SIGNING_ALLOWED=NO build
-      - name: Empacotar DMG
-        run: |
-          cd mac
-          hdiutil create -volname "PS5 Web Hub" \
-            -srcfolder "build/Build/Products/Release/PS5 Web Hub.app" \
-            -ov -format UDZO PS5WebHub.dmg
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mac-dmg
-          path: mac/PS5WebHub.dmg
+    uses: ./.github/workflows/build-mac.yml
+    with:
+      version: ${{ needs.meta.outputs.version }}
 
   release:
     needs: [meta, android, mac]

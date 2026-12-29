@@ -1,0 +1,42 @@
+name: Build Mac
+
+# Reutilizável (chamado pelo Release) e também disparável sozinho para testar.
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão (ex.: 0.0.13)'
+        required: false
+        default: 'dev'
+        type: string
+
+jobs:
+  build:
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar xcodegen
+        run: brew install xcodegen
+      - name: Build .app (sem assinatura)
+        run: |
+          cd mac
+          xcodegen generate
+          xcodebuild -project PS5WebHub.xcodeproj -target PS5WebHub \
+            -configuration Release -derivedDataPath build \
+            MARKETING_VERSION=${{ inputs.version }} \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Empacotar DMG
+        run: |
+          cd mac
+          hdiutil create -volname "PS5 Web Hub" \
+            -srcfolder "build/Build/Products/Release/PS5 Web Hub.app" \
+            -ov -format UDZO PS5WebHub.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-dmg
+          path: mac/PS5WebHub.dmg

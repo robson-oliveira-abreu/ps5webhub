@@ -1,0 +1,45 @@
+name: Build Android
+
+# Reutilizável (chamado pelo Release) e também disparável sozinho para testar.
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão (ex.: 0.0.13)'
+        required: false
+        default: 'dev'
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''   # evita o pacote obsoleto 'tools' (instalamos o SDK abaixo)
+      - name: Instalar SDK (API 37)
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-37" "build-tools;36.0.0" >/dev/null
+      - name: Sincronizar versão
+        run: |
+          cd android
+          CODE=$(date +%s)   # sempre crescente, evita bloqueio de downgrade no Android
+          sed -i "s/versionName = \".*\"/versionName = \"${{ inputs.version }}\"/" app/build.gradle.kts
+          sed -i "s/versionCode = [0-9]*/versionCode = $CODE/" app/build.gradle.kts
+      - name: Build APK
+        run: cd android && ./gradlew assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
