@@ -43,7 +43,9 @@
 
   <div class="card">
     <h2>🖥️ Mac</h2>
-    <p>macOS 13+. App não assinado: na primeira vez, clique com o botão direito no app → <strong>Abrir</strong> (ou rode <code>xattr -dr com.apple.quarantine "PS5 Web Hub.app"</code>).</p>
+    <p>macOS 13+. App não assinado (sem conta paga da Apple), então o macOS mostra "está danificado". <strong>Não está danificado</strong> — é só a quarentena. Abra o DMG, arraste o app pra <strong>Aplicativos</strong> e rode no Terminal:</p>
+    <p><code>xattr -dr com.apple.quarantine "/Applications/PS5 Web Hub.app"</code></p>
+    <p>Depois é só abrir normalmente.</p>
     <a class="btn" href="https://github.com/robson-oliveira-abreu/ps5webhub/releases/latest/download/PS5WebHub-mac.dmg">Baixar DMG</a>
   </div>
 
