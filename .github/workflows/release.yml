@@ -39,28 +39,31 @@ jobs:
     with:
       version: ${{ needs.meta.outputs.version }}
 
+  # O Mac não bloqueia a Release: se os runners macOS não estiverem
+  # disponíveis nesta conta, este job pode falhar/ficar na fila sem
+  # impedir a publicação. O DMG é anexado depois, pelo job mac-asset.
   mac:
     needs: meta
     uses: ./.github/workflows/build-mac.yml
     with:
       version: ${{ needs.meta.outputs.version }}
 
+  # A Release sai assim que o Android estiver pronto — não espera o Mac.
   release:
-    needs: [meta, android, mac]
+    needs: [meta, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: artifacts
+          name: android-apk
+          path: artifacts/android-apk
       - name: Renomear com a versão
         run: |
           V="${{ needs.meta.outputs.version }}"
           mkdir -p dist
-          # versionados (histórico) + nomes fixos (link estável p/ a página de downloads)
+          # versionado (histórico) + nome fixo (link estável p/ a página de downloads)
           cp artifacts/android-apk/app-debug.apk "dist/PS5WebHub-$V.apk"
           cp artifacts/android-apk/app-debug.apk "dist/PS5WebHub.apk"
-          cp artifacts/mac-dmg/PS5WebHub.dmg      "dist/PS5WebHub-$V-mac.dmg"
-          cp artifacts/mac-dmg/PS5WebHub.dmg      "dist/PS5WebHub-mac.dmg"
       - name: Publicar Release
         uses: softprops/action-gh-release@v2
         with:
@@ -70,3 +73,24 @@ jobs:
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Anexa o DMG à Release já publicada, só se o build Mac tiver dado certo.
+  mac-asset:
+    needs: [meta, mac, release]
+    if: ${{ always() && needs.mac.result == 'success' && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-dmg
+          path: mac-dmg
+      - name: Anexar DMG à Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="${{ needs.meta.outputs.version }}"
+          cp mac-dmg/PS5WebHub.dmg "PS5WebHub-$V-mac.dmg"
+          cp mac-dmg/PS5WebHub.dmg "PS5WebHub-mac.dmg"
+          gh release upload "${{ needs.meta.outputs.tag }}" \
+            "PS5WebHub-$V-mac.dmg" "PS5WebHub-mac.dmg" \
+            --clobber --repo "${{ github.repository }}"

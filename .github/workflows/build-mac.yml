@@ -18,6 +18,7 @@ on:
 jobs:
   build:
     runs-on: macos-13
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Instalar xcodegen
@@ -26,7 +27,7 @@ jobs:
         run: |
           cd mac
           xcodegen generate
-          xcodebuild -project PS5WebHub.xcodeproj -target PS5WebHub \
+          xcodebuild -project PS5WebHub.xcodeproj -scheme PS5WebHub \
             -configuration Release -derivedDataPath build \
             MARKETING_VERSION=${{ inputs.version }} \
             CODE_SIGNING_ALLOWED=NO build
